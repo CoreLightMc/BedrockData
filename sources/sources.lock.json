@@ -1,0 +1,25 @@
+{
+  "sources": [
+    {
+      "name": "BedrockData",
+      "repository": "https://github.com/NetherGamesMC/BedrockData",
+      "commit": "8fd1fbcd595334cc46d6ec070fee12b5ec42da26",
+      "prefix": "",
+      "license": "CC0-1.0"
+    },
+    {
+      "name": "BedrockBlockUpgradeSchema",
+      "repository": "https://github.com/axolotl-pm/BedrockBlockUpgradeSchema",
+      "commit": "360d143dace6bdbdcaf3893e4bed00e80bfb01f4",
+      "prefix": "block_upgrade/",
+      "license": "CC0-1.0"
+    },
+    {
+      "name": "BedrockItemUpgradeSchema",
+      "repository": "https://github.com/axolotl-pm/BedrockItemUpgradeSchema",
+      "commit": "51bb806a0feb0eae2b52a49d116b4719e19632db",
+      "prefix": "item_upgrade/",
+      "license": "CC0-1.0"
+    }
+  ]
+}

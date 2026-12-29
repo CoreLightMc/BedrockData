@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// The archive is what sources.lock.json and tools/datagen gave when it was last built, and no file is missing.
+// Every embedded file must match its recorded checksum, with no missing or extra files.
 func TestChecksums(t *testing.T) {
 	b, err := os.ReadFile("assets/checksums.sha256")
 	if err != nil {
@@ -22,7 +22,10 @@ func TestChecksums(t *testing.T) {
 	}
 	want := map[string]string{}
 	for l := range strings.Lines(string(b)) {
-		sum, name, _ := strings.Cut(strings.TrimSpace(l), "  ")
+		sum, name, ok := strings.Cut(strings.TrimSpace(l), "  ")
+		if !ok || len(sum) != 64 || want[name] != "" {
+			t.Fatalf("invalid checksum entry %q", l)
+		}
 		want[name] = sum
 	}
 	check := func(name string, data []byte) {
@@ -32,7 +35,6 @@ func TestChecksums(t *testing.T) {
 		}
 		delete(want, name)
 	}
-	check("gamedata.zip", archive)
 	files, err := FS()
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +50,7 @@ func TestChecksums(t *testing.T) {
 		if strings.HasSuffix(name, ".json") && !json.Valid(data) {
 			t.Errorf("%s isn't valid JSON", name)
 		}
-		check("gamedata.zip/"+name, data)
+		check("gamedata/"+name, data)
 		return nil
 	})
 	if err != nil {
@@ -126,4 +128,42 @@ func TestRead(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+func TestListDirectories(t *testing.T) {
+	files, err := FS()
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = fs.WalkDir(files, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() {
+			return err
+		}
+		entries, err := fs.ReadDir(files, path)
+		if err != nil {
+			return err
+		}
+		dir, prefix := path, path+"/"
+		if path == "." {
+			dir, prefix = "", ""
+		}
+		var want []string
+		for _, e := range entries {
+			if !e.IsDir() {
+				want = append(want, prefix+e.Name())
+			}
+		}
+		if !slices.Equal(List(dir), want) {
+			t.Errorf("List(%q) differs from directory entries", dir)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []string{".", "..", "recipes/", "recipes/../creative", "unknown", "item_tags.json"} {
+		if List(invalid) != nil {
+			t.Errorf("unexpected entries in %q", invalid)
+		}
+	}
 }

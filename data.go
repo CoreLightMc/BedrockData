@@ -6,43 +6,27 @@
 package bedrockdata
 
 import (
-	"archive/zip"
-	"bytes"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"fmt"
-	"io"
 	"io/fs"
-	"strings"
-	"sync"
 )
 
-//go:embed assets/gamedata.zip
-var archive []byte
+//go:embed assets/gamedata
+var assets embed.FS
 
-var open = sync.OnceValues(func() (*zip.Reader, error) {
-	r, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
-	if err != nil {
-		return nil, fmt.Errorf("gamedata.zip is damaged: %w", err)
-	}
-	return r, nil
-})
+var files, openErr = fs.Sub(assets, "assets/gamedata")
 
 // FS returns all files. It may be used by several goroutines at once.
-func FS() (fs.FS, error) { return open() }
+func FS() (fs.FS, error) { return files, openErr }
 
 // Read returns the content of a file, such as "recipes/smithing.json". The caller may change the result.
 func Read(name string) ([]byte, error) {
-	r, err := open()
+	r, err := FS()
 	if err != nil {
 		return nil, err
 	}
-	f, err := r.Open(name)
-	if err != nil {
-		return nil, fmt.Errorf("game data %s: %w", name, err)
-	}
-	defer f.Close()
-	b, err := io.ReadAll(f)
+	b, err := fs.ReadFile(r, name)
 	if err != nil {
 		return nil, fmt.Errorf("game data %s: %w", name, err)
 	}
@@ -63,7 +47,7 @@ func DecodeJSON(name string, v any) error {
 
 // Exists tells whether there is a file with this name.
 func Exists(name string) bool {
-	r, err := open()
+	r, err := FS()
 	if err != nil {
 		return false
 	}
@@ -73,18 +57,30 @@ func Exists(name string) bool {
 
 // List returns the names of the files directly inside a folder, sorted. "" is the top folder.
 func List(dir string) []string {
-	r, err := open()
+	r, err := FS()
 	if err != nil {
 		return nil
 	}
-	if dir != "" {
-		dir += "/"
+	path := dir
+	if dir == "" {
+		path = "."
+	} else if dir == "." || !fs.ValidPath(dir) {
+		return nil // Only the empty string denotes the top folder in List.
+	}
+	entries, err := fs.ReadDir(r, path)
+	if err != nil {
+		return nil
 	}
 	var out []string
-	for _, f := range r.File { // the archive is sorted
-		if rest, ok := strings.CutPrefix(f.Name, dir); ok && !strings.Contains(rest, "/") {
-			out = append(out, f.Name)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
 		}
+		name := entry.Name()
+		if dir != "" {
+			name = dir + "/" + name
+		}
+		out = append(out, name)
 	}
 	return out
 }

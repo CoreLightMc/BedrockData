@@ -29,7 +29,7 @@ jobs:
       - run: go vet ./...
 
   generated:
-    name: Archive matches its sources
+    name: Data files match pinned sources
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

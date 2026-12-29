@@ -30,12 +30,12 @@ Versions that share data share the file, so the archive has no copies. Recipes, 
 ## Adding a version of the game
 
 1. Check out the new commits of the sources, each in a folder with the name it has in `sources/sources.lock.json`, and write the commits into that file.
-2. Run `python tools/datagen/build.py <folder>`. The same sources always give the same archive.
+2. Run `python tools/datagen/build.py <folder>`.
 3. Add a line to the table in `profiles.go`.
 4. Run `go test ./...`. The tests fail if a version names a file that doesn't exist, or if a palette or item list belongs to no version.
 5. Describe the change in `CHANGELOG.md`.
 
-`python tools/datagen/build.py <folder> --check` tells whether the archive here is what the sources give.
+`python tools/datagen/build.py <folder> --check` tells whether the files here are what the sources give.
 
 ## License
 

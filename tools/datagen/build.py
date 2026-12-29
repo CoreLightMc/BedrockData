@@ -3,7 +3,8 @@
 usage: python tools/datagen/build.py <folder with the checked out sources> [--check]
 
 The folder has one checkout for each source in sources/sources.lock.json, named like the source and at the commit
-given there. With --check nothing is written: the result must be the same as the files that are already here.
+given there. With --check nothing is written: the files in the archive must be the same as those that are already here. The archive
+itself may differ in a few bytes between computers, as they don't all have the same compression library.
 """
 import hashlib, io, json, os, subprocess, sys, zipfile
 
@@ -33,7 +34,9 @@ def add(z, base, prefix):
                 raw = json.dumps(json.loads(raw), separators=(",", ":"), ensure_ascii=False).encode()
             name = prefix + os.path.relpath(p, base).replace(os.sep, "/")
             # A fixed date keeps the archive identical when nothing changed.
-            z.writestr(zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0)), raw, zipfile.ZIP_DEFLATED, 9)
+            info = zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0))
+            info.create_system = 0  # else it depends on the system
+            z.writestr(info, raw, zipfile.ZIP_DEFLATED, 9)
 
 
 def checksums(archive):
@@ -64,11 +67,14 @@ def main():
             add(z, path, s["prefix"])
     files = {"gamedata.zip": out.getvalue(), "checksums.sha256": checksums(out.getvalue())}
     if "--check" in sys.argv:
-        for name, data in files.items():
-            with open(os.path.join(ROOT, "assets", name), "rb") as h:
-                if h.read() != data:
-                    sys.exit(name + " differs from what the sources give")
-        print("The archive is what the sources give.")
+        with open(os.path.join(ROOT, "assets", "checksums.sha256"), encoding="utf8") as h:
+            have = h.read().splitlines()
+        want = files["checksums.sha256"].decode().splitlines()
+        # The first line is the archive itself. That it fits to its checksum is up to go test.
+        different = sorted(l.split("  ", 1)[1] for l in set(have[1:]) ^ set(want[1:]))
+        if different:
+            sys.exit("These files are not what the sources give:\n" + "\n".join(dict.fromkeys(different)))
+        print("All files are what the sources give.")
         return
     for name, data in files.items():
         write(name, data)
